@@ -5,7 +5,7 @@ from calendar import Calendar
 from datetime import date
 from typing import Callable
 
-from salahremind.prayers import PRAYERS, format_elapsed
+from salahremind.prayers import PRAYERS, SCHOOL_LABELS, format_elapsed
 from salahremind.reminders import DAY_CHOICES, FREQUENCIES, HOUR_CHOICES, schedule_label
 
 BG = "#1A1E1C"
@@ -269,6 +269,15 @@ class PrayerView(tk.Frame):
             self.rows[name] = (row, left, right)
         self.extra = tk.Label(self.board, text="", bg=BG, fg=MUTED, font=_font(9), justify="left")
         self.extra.pack(anchor="w", pady=(8, 0))
+        school_row = tk.Frame(self.board, bg=BG)
+        school_row.pack(fill="x", pady=(10, 0))
+        tk.Label(school_row, text="Asr", bg=BG, fg=MUTED, font=_font(9)).pack(side="left", padx=(0, 8))
+        self.school_btns = {}
+        for key, label in SCHOOL_LABELS.items():
+            btn = tk.Label(school_row, text=label, bg=GHOST, fg=SOFT, font=_font(8, "bold"), padx=8, pady=5, cursor="hand2")
+            btn.pack(side="left", padx=(0, 6))
+            btn.bind("<Button-1>", lambda _e, value=key: app.set_school(value))
+            self.school_btns[key] = btn
 
     def render(self, snap: dict) -> None:
         self.form.pack_forget()
@@ -306,10 +315,15 @@ class PrayerView(tk.Frame):
             left.configure(bg=bg)
             right.configure(bg=bg, text=times.get(name, "—"))
         sunrise = times.get("Sunrise")
-        extra = f"Sunrise  {sunrise}\nUmm Al-Qura  ·  Hanafi" if sunrise else "Umm Al-Qura  ·  Hanafi"
+        school_label = snap.get("school_label") or "Hanafi"
+        extra = f"Sunrise  {sunrise}\nUmm Al-Qura  ·  {school_label}" if sunrise else f"Umm Al-Qura  ·  {school_label}"
         if snap.get("times_error") and times:
             extra = f"{snap['times_error']}\n{extra}"
         self.extra.configure(text=extra)
+        current_school = snap.get("school") or "hanafi"
+        for key, btn in self.school_btns.items():
+            active = key == current_school
+            btn.configure(bg=ACCENT if active else GHOST, fg=ACCENT_INK if active else SOFT)
 
 
 class CalendarView(tk.Frame):

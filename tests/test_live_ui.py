@@ -68,8 +68,8 @@ def main() -> int:
 
     app_module.enable_startup = lambda: None
     app = SalahRemindApp()
-    wait_until(app, lambda: bool(app.snapshot()["today_times"].get("Fajr")), label="melbourne times")
-    wait_until(app, lambda: bool(app._holiday_map()), label="melbourne holidays")
+    wait_until(app, lambda: bool(app.snapshot()["today_times"].get("Fajr")), label="prayer times")
+    wait_until(app, lambda: bool(app._holiday_map()), label="holidays")
 
     snap = app.snapshot()
     app.show_main()
@@ -88,7 +88,21 @@ def main() -> int:
     app.root.update()
     assert "Singapore" in app.main.prayer.place.cget("text")
     assert app.main.prayer.rows["Fajr"][2].cget("text")
+    assert app.main.prayer.school_btns["hanafi"].cget("text") == "Hanafi"
     shot(app.main, "_preview_prayer.png")
+    hanafi_asr = app.main.prayer.rows["Asr"][2].cget("text")
+    app.main.prayer.school_btns["shafi"].event_generate("<Button-1>")
+    wait_until(
+        app,
+        lambda: app.school == "shafi" and app.snapshot()["today_times"].get("Asr") and app.snapshot()["today_times"]["Asr"] != hanafi_asr and not app._fetching_times,
+        label="Shafi Asr",
+    )
+    app.refresh_ui()
+    app.root.update()
+    assert app.snapshot()["school_label"] == "Shafi'i"
+    shot(app.main, "_preview_prayer_shafi.png")
+    app.set_school("hanafi")
+    wait_until(app, lambda: app.school == "hanafi" and app.snapshot()["today_times"].get("Asr") == hanafi_asr and not app._fetching_times, label="Hanafi Asr restored")
 
     app.main.show_tab("calendar")
     app.refresh_ui()

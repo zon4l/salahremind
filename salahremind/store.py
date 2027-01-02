@@ -14,6 +14,7 @@ DEFAULT_STATE: dict[str, Any] = {
     "notify_log": {},
     "reminders": [],
     "holidays": {},
+    "school": "hanafi",
     "started_hidden": False,
 }
 
@@ -51,6 +52,8 @@ class Store:
                 merged[key] = {}
         if not isinstance(merged.get("reminders"), list):
             merged["reminders"] = []
+        school = str(merged.get("school") or "hanafi").strip().lower()
+        merged["school"] = "shafi" if "shafi" in school else "hanafi"
         self.state = merged
 
     def save(self) -> None:

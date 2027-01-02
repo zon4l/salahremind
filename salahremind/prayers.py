@@ -9,8 +9,24 @@ import requests
 
 PRAYERS = ("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha")
 METHOD_UMM_AL_QURA = 4
+SCHOOL_SHAFI = 0
 SCHOOL_HANAFI = 1
+SCHOOLS = {
+    "hanafi": SCHOOL_HANAFI,
+    "shafi": SCHOOL_SHAFI,
+}
+SCHOOL_LABELS = {
+    "hanafi": "Hanafi",
+    "shafi": "Shafi'i",
+}
 USER_AGENT = "SalahRemind/1.0 (personal prayer reminder)"
+
+
+def normalize_school(value: str | None) -> str:
+    text = str(value or "hanafi").strip().lower().replace("'", "").replace("’", "")
+    if "shafi" in text:
+        return "shafi"
+    return "hanafi"
 
 
 @dataclass(frozen=True)
@@ -168,7 +184,8 @@ def suggest_location() -> str | None:
         return None
 
 
-def fetch_day(location: Location, day: date) -> dict[str, Any]:
+def fetch_day(location: Location, day: date, school: str = "hanafi") -> dict[str, Any]:
+    school = normalize_school(school)
     stamp = day.strftime("%d-%m-%Y")
     response = requests.get(
         f"https://api.aladhan.com/v1/timings/{stamp}",
@@ -176,7 +193,7 @@ def fetch_day(location: Location, day: date) -> dict[str, Any]:
             "latitude": location.latitude,
             "longitude": location.longitude,
             "method": METHOD_UMM_AL_QURA,
-            "school": SCHOOL_HANAFI,
+            "school": SCHOOLS[school],
         },
         timeout=20,
     )
@@ -191,7 +208,7 @@ def fetch_day(location: Location, day: date) -> dict[str, Any]:
         "timings": clean_timings(data.get("timings") or {}),
         "timezone": meta.get("timezone") or location.timezone,
         "method": (meta.get("method") or {}).get("name") or "Umm Al-Qura University, Makkah",
-        "school": meta.get("school") or "HANAFI",
+        "school": school,
     }
 
 

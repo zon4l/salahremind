@@ -71,11 +71,27 @@ def main() -> int:
     snap = app.snapshot()
     assert snap["today_times"].get("Fajr")
     assert snap["today_times"].get("Asr")
+    assert snap["school"] == "hanafi"
+    hanafi_asr = snap["today_times"]["Asr"]
+    app.set_school("shafi")
+    wait_until(app, lambda: app.school == "shafi" and bool(app.snapshot()["today_times"].get("Asr")) and not app._fetching_times, timeout=30, label="Shafi times")
+    shafi_asr = app.snapshot()["today_times"]["Asr"]
+    assert shafi_asr
+    assert shafi_asr != hanafi_asr
+    assert app.store.get("school") == "shafi"
+    app.refresh_ui()
+    app.root.update()
+    assert app.snapshot()["school_label"] == "Shafi'i"
+    app.set_school("hanafi")
+    wait_until(app, lambda: app.school == "hanafi" and app.snapshot()["today_times"].get("Asr") == hanafi_asr and not app._fetching_times, timeout=30, label="Hanafi times restored")
     assert any("New Year" in " ".join(names) or names for names in snap["holidays"].values())
 
     app.main.show_tab("prayer")
+    app.refresh_ui()
     app.root.update()
     assert app.main.prayer.winfo_ismapped()
+    assert app.main.prayer.school_btns["hanafi"].cget("text") == "Hanafi"
+    assert app.main.prayer.school_btns["shafi"].cget("text") == "Shafi'i"
     prayer_place = app.main.prayer.place.cget("text")
     assert prayer_place
 

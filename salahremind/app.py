@@ -22,8 +22,10 @@ from salahremind.prayers import (
     format_clock,
     format_remaining,
     next_prayer,
+    normalize_school,
     now_in,
     resolve_location,
+    SCHOOL_LABELS,
     suggest_location,
     times_for,
     zone_for,
@@ -43,6 +45,7 @@ class SalahRemindApp:
         self.store = Store()
         self.png_icon, self.ico_icon = ensure_icons()
         self.location = Location.from_dict(self.store.get("location"))
+        self.school = normalize_school(self.store.get("school"))
         self.editing_location = self.location is None
         self.location_error = ""
         self.times_error = ""
@@ -183,6 +186,8 @@ class SalahRemindApp:
             "show_lock": show_lock,
             "reminders": self.store.get("reminders") or [],
             "today": now.date().isoformat(),
+            "school": self.school,
+            "school_label": SCHOOL_LABELS[self.school],
             "holidays": self._holiday_map(),
             "holiday_error": self.holiday_error,
             "loading_holidays": self._fetching_holidays,
@@ -323,6 +328,20 @@ class SalahRemindApp:
         self.location_error = ""
         self.refresh_ui()
 
+    def set_school(self, school: str) -> None:
+        school = normalize_school(school)
+        if school == self.school:
+            return
+        self.school = school
+        self.store.set("school", school)
+        self.store.set("times", {})
+        self._times_token += 1
+        self._fetching_times = False
+        self.times_error = ""
+        self.refresh_times(force=True)
+        self.refresh_ui()
+        self._schedule_wake()
+
     def cancel_change_location(self) -> None:
         if self.location is None:
             return
@@ -338,6 +357,7 @@ class SalahRemindApp:
             day: payload
             for day, payload in times.items()
             if (payload or {}).get("timezone") == self.location.timezone
+            and normalize_school((payload or {}).get("school")) == self.school
         }
         if kept != times:
             self.store.set("times", kept)
@@ -349,7 +369,12 @@ class SalahRemindApp:
         now = now_in(location)
         needed = [(now.date() + timedelta(days=offset)).isoformat() for offset in (-1, 0, 1)]
         cached = self.store.get("times") or {}
-        if not (force or any(day not in cached for day in needed)):
+        school = self.school
+        stale = any(
+            day not in cached or normalize_school((cached.get(day) or {}).get("school")) != school
+            for day in needed
+        )
+        if not (force or stale):
             return
         self._fetching_times = True
         token = self._times_token
@@ -358,7 +383,7 @@ class SalahRemindApp:
             payload = dict(cached)
             days = [now.date() + timedelta(days=offset) for offset in (-1, 0, 1)]
             with ThreadPoolExecutor(max_workers=3) as pool:
-                results = list(pool.map(lambda day: (day.isoformat(), fetch_day(location, day)), days))
+                results = list(pool.map(lambda day: (day.isoformat(), fetch_day(location, day, school)), days))
             for key, value in results:
                 payload[key] = value
             return payload

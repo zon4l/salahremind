@@ -2,7 +2,7 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from salahremind.holidays import holidays_by_date
-from salahremind.prayers import Location, current_window, format_elapsed, next_prayer
+from salahremind.prayers import Location, current_window, format_elapsed, next_prayer, normalize_school
 from salahremind.reminders import is_due, new_reminder, next_due_at
 from salahremind.scheduler import FALLBACK_SECONDS, next_check_at
 from salahremind.tray import ClickGate
@@ -113,6 +113,13 @@ def test_tray_click_gate():
     assert gate.on_up(700) == "arm"
 
 
+def test_school_normalization():
+    assert normalize_school(None) == "hanafi"
+    assert normalize_school("HANAFI") == "hanafi"
+    assert normalize_school("Shafi'i") == "shafi"
+    assert normalize_school("shafi") == "shafi"
+
+
 def test_holiday_grouping():
     grouped = holidays_by_date(
         [
@@ -129,5 +136,6 @@ if __name__ == "__main__":
     test_reminder_window_and_frequency()
     test_next_due_and_scheduler()
     test_tray_click_gate()
+    test_school_normalization()
     test_holiday_grouping()
     print("ok")
